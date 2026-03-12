@@ -20,13 +20,15 @@ function M.setup(opts)
       M.use_connection()
     elseif subcommand == "delete-connection" then
       M.delete_connection()
+    elseif subcommand == "disconnect" then
+      M.disconnect()
     else
       vim.notify("Unknown subcommand: " .. (subcommand or "none"), vim.log.levels.ERROR)
     end
   end, {
     nargs = "+",
     complete = function()
-      return { "setup", "list-connections", "use-connection", "delete-connection" }
+      return { "setup", "list-connections", "use-connection", "delete-connection", "disconnect" }
     end,
   })
   
@@ -169,6 +171,17 @@ function M.use_connection()
   end)
 end
 
+function M.disconnect()
+  if not M.active_connection then
+    vim.notify("No active connection", vim.log.levels.WARN)
+    return
+  end
+  
+  local conn_name = M.active_connection.name
+  M.active_connection = nil
+  vim.notify("Disconnected from: " .. conn_name)
+end
+
 function M.delete_connection()
   local all_connections = M.get_all_connections()
   
@@ -216,11 +229,13 @@ function M.delete_connection()
     if file then
       file:write(json)
       file:close()
-      vim.notify("Connection '" .. connection_name .. "' deleted")
       
-      -- Clear active connection if it was the deleted one
+      -- Auto-disconnect if it was the active connection
       if M.active_connection and M.active_connection.name == connection_name then
         M.active_connection = nil
+        vim.notify("Connection '" .. connection_name .. "' deleted and disconnected")
+      else
+        vim.notify("Connection '" .. connection_name .. "' deleted")
       end
     else
       vim.notify("Failed to delete connection", vim.log.levels.ERROR)
