@@ -30,6 +30,44 @@ function M.register_adapter(name, adapter)
   M.adapters[name] = adapter
 end
 
+function M.get_connection_path(adapter_name)
+  local data_path = vim.fn.stdpath("data")
+  return data_path .. "/run-sql.nvim/" .. adapter_name .. "/connections.json"
+end
+
+function M.save_connection(adapter_name, config)
+  local path = M.get_connection_path(adapter_name)
+  local dir = vim.fn.fnamemodify(path, ":h")
+  
+  -- Create directory if it doesn't exist
+  vim.fn.mkdir(dir, "p")
+  
+  -- Save connection config as JSON
+  local json = vim.fn.json_encode(config)
+  local file = io.open(path, "w")
+  if file then
+    file:write(json)
+    file:close()
+    vim.notify("Connection saved to " .. path)
+  else
+    vim.notify("Failed to save connection", vim.log.levels.ERROR)
+  end
+end
+
+function M.load_connection(adapter_name)
+  local path = M.get_connection_path(adapter_name)
+  local file = io.open(path, "r")
+  
+  if not file then
+    return nil
+  end
+  
+  local json = file:read("*all")
+  file:close()
+  
+  return vim.fn.json_decode(json)
+end
+
 function M.setup_connection()
   -- First, ask which adapter to use
   local adapter_names = vim.tbl_keys(M.adapters)
@@ -57,12 +95,13 @@ function M.setup_connection()
     local config = {}
     local function prompt_next(index)
       if index > #schema then
-        -- All fields collected
+        -- All fields collected, save the connection
+        M.save_connection(adapter_name, config)
+        
         M.config.connection = {
           adapter = adapter_name,
           config = config,
         }
-        vim.notify("Connection configured: " .. adapter_name)
         return
       end
       
