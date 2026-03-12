@@ -11,26 +11,41 @@ function M.setup(opts)
   -- Create :Sql command
   vim.api.nvim_create_user_command("Sql", function(args)
     local subcommand = args.fargs[1]
+    local arg2 = args.fargs[2]
     
     if subcommand == "setup" then
       M.setup_connection()
     elseif subcommand == "list-connections" then
       M.list_connections()
     elseif subcommand == "use-connection" then
-      M.use_connection()
+      M.use_connection(arg2)
     elseif subcommand == "delete-connection" then
-      M.delete_connection()
+      M.delete_connection(arg2)
     elseif subcommand == "disconnect" then
       M.disconnect()
     elseif subcommand == "active" then
       M.show_active_connection()
     else
-      vim.notify("\nUnknown subcommand: " .. (subcommand or "none"), vim.log.levels.ERROR)
+      vim.notify("\nUnknown subcommand: " .. (subcommand or "none"), vim.log.levels.ERROR, { title = "run-sql.nvim" })
     end
   end, {
     nargs = "+",
-    complete = function()
-      return { "setup", "list-connections", "use-connection", "delete-connection", "disconnect", "active" }
+    complete = function(_, line)
+      local args = vim.split(line, "%s+")
+      if #args == 2 then
+        return { "setup", "list-connections", "use-connection", "delete-connection", "disconnect", "active" }
+      elseif #args == 3 then
+        local subcommand = args[2]
+        if subcommand == "use-connection" or subcommand == "delete-connection" then
+          local all_connections = M.get_all_connections()
+          local names = {}
+          for _, conn in ipairs(all_connections) do
+            table.insert(names, conn.name)
+          end
+          return names
+        end
+      end
+      return {}
     end,
   })
   
@@ -69,9 +84,9 @@ function M.save_connection(adapter_name, connection_name, config)
   if file then
     file:write(json)
     file:close()
-    vim.notify("\nConnection '" .. connection_name .. "' saved")
+    vim.notify("\nConnection '" .. connection_name .. "' saved", vim.log.levels.INFO, { title = "run-sql.nvim" })
   else
-    vim.notify("\nFailed to save connection", vim.log.levels.ERROR)
+    vim.notify("\nFailed to save connection", vim.log.levels.ERROR, { title = "run-sql.nvim" })
   end
 end
 
@@ -130,49 +145,42 @@ function M.list_connections()
   end
   
   if not found_any then
-    vim.notify("\nNo connections configured", vim.log.levels.WARN)
+    vim.notify("\nNo connections configured", vim.log.levels.WARN, { title = "run-sql.nvim" })
   else
-    vim.notify("\n" .. table.concat(output, "\n"), vim.log.levels.INFO)
+    vim.notify("\n" .. table.concat(output, "\n"), vim.log.levels.INFO, { title = "run-sql.nvim" })
   end
 end
 
-function M.use_connection()
+function M.use_connection(connection_name)
   local all_connections = M.get_all_connections()
   
   if #all_connections == 0 then
-    vim.notify("\nNo connections available. Run :Sql setup first", vim.log.levels.WARN)
+    vim.notify("\nNo connections available. Run :Sql setup first", vim.log.levels.WARN, { title = "run-sql.nvim" })
     return
   end
   
-  -- Build list of connection names for prompt
-  local connection_names = {}
-  for _, conn in ipairs(all_connections) do
-    table.insert(connection_names, conn.name)
+  if not connection_name then
+    vim.notify("\nUsage: :Sql use-connection <connection-name>", vim.log.levels.ERROR, { title = "run-sql.nvim" })
+    return
   end
   
-  local conn_list = table.concat(connection_names, ", ")
+  -- Find the connection
+  local selected_conn = nil
+  for _, conn in ipairs(all_connections) do
+    if conn.name == connection_name then
+      selected_conn = conn
+      break
+    end
+  end
   
-  vim.ui.input({ prompt = "Connection name (" .. conn_list .. "): " }, function(connection_name)
-    if not connection_name then return end
-    
-    -- Find the connection
-    local selected_conn = nil
-    for _, conn in ipairs(all_connections) do
-      if conn.name == connection_name then
-        selected_conn = conn
-        break
-      end
-    end
-    
-    if not selected_conn then
-      vim.notify("Connection '" .. connection_name .. "' not found", vim.log.levels.ERROR)
-      return
-    end
-    
-    -- Set as active connection
-    M.active_connection = selected_conn
-    vim.notify("\nUsing connection: " .. connection_name .. " (" .. selected_conn.config.database .. ")")
-  end)
+  if not selected_conn then
+    vim.notify("\nConnection '" .. connection_name .. "' not found", vim.log.levels.ERROR, { title = "run-sql.nvim" })
+    return
+  end
+  
+  -- Set as active connection
+  M.active_connection = selected_conn
+  vim.notify("\nUsing connection: " .. connection_name .. " (" .. selected_conn.config.database .. ")", vim.log.levels.INFO, { title = "run-sql.nvim" })
 end
 
 function M.disconnect()
@@ -183,7 +191,7 @@ function M.disconnect()
   
   local conn_name = M.active_connection.name
   M.active_connection = nil
-  vim.notify("\nDisconnected from: " .. conn_name)
+  vim.notify("\nDisconnected from: " .. conn_name, vim.log.levels.INFO, { title = "run-sql.nvim" })
 end
 
 function M.show_active_connection()
@@ -193,14 +201,14 @@ function M.show_active_connection()
   end
   
   local display = M.active_connection.name .. " (" .. M.active_connection.config.database .. ")"
-  vim.notify("\n" .. display)
+  vim.notify("\n" .. display, vim.log.levels.INFO, { title = "run-sql.nvim" })
 end
 
 function M.delete_connection()
   local all_connections = M.get_all_connections()
   
   if #all_connections == 0 then
-    vim.notify("\nNo connections to delete", vim.log.levels.WARN)
+    vim.notify("\nNo connections to delete", vim.log.levels.WARN, { title = "run-sql.nvim" })
     return
   end
   
@@ -225,7 +233,7 @@ function M.delete_connection()
     end
     
     if not conn_to_delete then
-      vim.notify("\nConnection '" .. connection_name .. "' not found", vim.log.levels.ERROR)
+      vim.notify("\nConnection '" .. connection_name .. "' not found", vim.log.levels.ERROR, { title = "run-sql.nvim" })
       return
     end
     
@@ -247,19 +255,19 @@ function M.delete_connection()
       -- Auto-disconnect if it was the active connection
       if M.active_connection and M.active_connection.name == connection_name then
         M.active_connection = nil
-        vim.notify("\nConnection '" .. connection_name .. "' deleted and disconnected")
+        vim.notify("\nConnection '" .. connection_name .. "' deleted and disconnected", vim.log.levels.INFO, { title = "run-sql.nvim" })
       else
-        vim.notify("\nConnection '" .. connection_name .. "' deleted")
+        vim.notify("\nConnection '" .. connection_name .. "' deleted", vim.log.levels.INFO, { title = "run-sql.nvim" })
       end
     else
-      vim.notify("\nFailed to delete connection", vim.log.levels.ERROR)
+      vim.notify("\nFailed to delete connection", vim.log.levels.ERROR, { title = "run-sql.nvim" })
     end
   end)
 end
 
 function M.run_query()
   if not M.active_connection then
-    vim.notify("\nNo active connection. Use :Sql use-connection first", vim.log.levels.ERROR)
+    vim.notify("\nNo active connection. Use :Sql use-connection first", vim.log.levels.ERROR, { title = "run-sql.nvim" })
     return
   end
   
@@ -268,14 +276,14 @@ function M.run_query()
   local query = vim.fn.getreg('v')
   
   if query == "" or query == nil then
-    vim.notify("\nNo text selected", vim.log.levels.WARN)
+    vim.notify("\nNo text selected", vim.log.levels.WARN, { title = "run-sql.nvim" })
     return
   end
   
   -- Get the adapter
   local adapter = M.adapters[M.active_connection.adapter]
   if not adapter then
-    vim.notify("\nAdapter not found: " .. M.active_connection.adapter, vim.log.levels.ERROR)
+    vim.notify("\nAdapter not found: " .. M.active_connection.adapter, vim.log.levels.ERROR, { title = "run-sql.nvim" })
     return
   end
   
@@ -288,7 +296,7 @@ function M.setup_connection()
   local adapter_names = vim.tbl_keys(M.adapters)
   
   if #adapter_names == 0 then
-    vim.notify("\nNo adapters registered!", vim.log.levels.ERROR)
+    vim.notify("\nNo adapters registered!", vim.log.levels.ERROR, { title = "run-sql.nvim" })
     return
   end
   
@@ -299,7 +307,7 @@ function M.setup_connection()
     
     local adapter = M.adapters[adapter_name]
     if not adapter then
-      vim.notify("\nUnknown adapter: " .. adapter_name, vim.log.levels.ERROR)
+      vim.notify("\nUnknown adapter: " .. adapter_name, vim.log.levels.ERROR, { title = "run-sql.nvim" })
       return
     end
     
