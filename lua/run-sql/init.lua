@@ -30,6 +30,11 @@ function M.setup(opts)
     end,
   })
   
+  -- Add visual mode keymap for running SQL
+  vim.keymap.set("v", "<leader>sr", function()
+    M.run_query()
+  end, { desc = "Run SQL query" })
+  
   vim.notify("run-sql.nvim loaded!")
 end
 
@@ -171,14 +176,10 @@ function M.run_query()
   end
   
   -- Get the visually selected text
-  local mode = vim.fn.mode()
-  local query = ""
-  
-  -- Get visual selection
   vim.cmd('noau normal! "vy"')
-  query = vim.fn.getreg('v')
+  local query = vim.fn.getreg('v')
   
-  if query == "" then
+  if query == "" or query == nil then
     vim.notify("No text selected", vim.log.levels.WARN)
     return
   end
