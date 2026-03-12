@@ -18,13 +18,15 @@ function M.setup(opts)
       M.list_connections()
     elseif subcommand == "use-connection" then
       M.use_connection()
+    elseif subcommand == "delete-connection" then
+      M.delete_connection()
     else
       vim.notify("Unknown subcommand: " .. (subcommand or "none"), vim.log.levels.ERROR)
     end
   end, {
     nargs = "+",
     complete = function()
-      return { "setup", "list-connections", "use-connection" }
+      return { "setup", "list-connections", "use-connection", "delete-connection" }
     end,
   })
   
@@ -164,6 +166,65 @@ function M.use_connection()
     -- Set as active connection
     M.active_connection = selected_conn
     vim.notify("\nUsing connection: " .. connection_name .. " (" .. selected_conn.config.database .. ")")
+  end)
+end
+
+function M.delete_connection()
+  local all_connections = M.get_all_connections()
+  
+  if #all_connections == 0 then
+    vim.notify("No connections to delete", vim.log.levels.WARN)
+    return
+  end
+  
+  -- Build list of connection names for prompt
+  local connection_names = {}
+  for _, conn in ipairs(all_connections) do
+    table.insert(connection_names, conn.name)
+  end
+  
+  local conn_list = table.concat(connection_names, ", ")
+  
+  vim.ui.input({ prompt = "Delete connection (" .. conn_list .. "): " }, function(connection_name)
+    if not connection_name then return end
+    
+    -- Find the connection to delete
+    local conn_to_delete = nil
+    for _, conn in ipairs(all_connections) do
+      if conn.name == connection_name then
+        conn_to_delete = conn
+        break
+      end
+    end
+    
+    if not conn_to_delete then
+      vim.notify("Connection '" .. connection_name .. "' not found", vim.log.levels.ERROR)
+      return
+    end
+    
+    -- Load connections for this adapter
+    local adapter_name = conn_to_delete.adapter
+    local connections = M.load_all_connections(adapter_name)
+    
+    -- Remove the connection
+    connections[connection_name] = nil
+    
+    -- Save updated connections
+    local path = M.get_connections_path(adapter_name)
+    local json = vim.fn.json_encode(connections)
+    local file = io.open(path, "w")
+    if file then
+      file:write(json)
+      file:close()
+      vim.notify("Connection '" .. connection_name .. "' deleted")
+      
+      -- Clear active connection if it was the deleted one
+      if M.active_connection and M.active_connection.name == connection_name then
+        M.active_connection = nil
+      end
+    else
+      vim.notify("Failed to delete connection", vim.log.levels.ERROR)
+    end
   end)
 end
 
