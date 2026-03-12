@@ -22,13 +22,15 @@ function M.setup(opts)
       M.delete_connection()
     elseif subcommand == "disconnect" then
       M.disconnect()
+    elseif subcommand == "active" then
+      M.show_active_connection()
     else
       vim.notify("\nUnknown subcommand: " .. (subcommand or "none"), vim.log.levels.ERROR)
     end
   end, {
     nargs = "+",
     complete = function()
-      return { "setup", "list-connections", "use-connection", "delete-connection", "disconnect" }
+      return { "setup", "list-connections", "use-connection", "delete-connection", "disconnect", "active" }
     end,
   })
   
@@ -112,23 +114,26 @@ end
 
 function M.list_connections()
   local found_any = false
+  local output = {}
   
   for adapter_name, _ in pairs(M.adapters) do
     local connections = M.load_all_connections(adapter_name)
     
     if connections and next(connections) then
       found_any = true
-      vim.notify("\n=== " .. adapter_name .. " ===", vim.log.levels.INFO)
+      table.insert(output, "=== " .. adapter_name .. " ===")
       
       for conn_name, conn_config in pairs(connections) do
-        local display = conn_name .. " (" .. (conn_config.database or "unknown") .. ")"
-        vim.notify("\n" .. display, vim.log.levels.INFO)
+        local display = "  • " .. conn_name .. " (" .. (conn_config.database or "unknown") .. ")"
+        table.insert(output, display)
       end
     end
   end
   
   if not found_any then
     vim.notify("\nNo connections configured", vim.log.levels.WARN)
+  else
+    vim.notify("\n" .. table.concat(output, "\n"), vim.log.levels.INFO)
   end
 end
 
