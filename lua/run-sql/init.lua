@@ -211,7 +211,7 @@ function M.delete_connection()
     end
     
     if not conn_to_delete then
-      vim.notify("Connection '" .. connection_name .. "' not found", vim.log.levels.ERROR)
+      vim.notify("\nConnection '" .. connection_name .. "' not found", vim.log.levels.ERROR)
       return
     end
     
