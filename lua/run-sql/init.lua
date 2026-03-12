@@ -1,6 +1,7 @@
 local M = {}
 
 M.config = {}
+M.adapters = {}
 
 function M.setup(opts)
   opts = opts or {}
@@ -25,42 +26,58 @@ function M.setup(opts)
   vim.notify("run-sql.nvim loaded!")
 end
 
+function M.register_adapter(name, adapter)
+  M.adapters[name] = adapter
+end
+
 function M.setup_connection()
-  -- Prompt for connection details
-  vim.ui.input({ prompt = "Adapter (postgresql): ", default = "postgresql" }, function(adapter)
-    if not adapter then return end
+  -- First, ask which adapter to use
+  local adapter_names = vim.tbl_keys(M.adapters)
+  
+  if #adapter_names == 0 then
+    vim.notify("No adapters registered!", vim.log.levels.ERROR)
+    return
+  end
+  
+  local adapter_list = table.concat(adapter_names, ", ")
+  
+  vim.ui.input({ prompt = "Adapter (" .. adapter_list .. "): " }, function(adapter_name)
+    if not adapter_name then return end
     
-    vim.ui.input({ prompt = "Host: ", default = "localhost" }, function(host)
-      if not host then return end
+    local adapter = M.adapters[adapter_name]
+    if not adapter then
+      vim.notify("Unknown adapter: " .. adapter_name, vim.log.levels.ERROR)
+      return
+    end
+    
+    -- Get the schema from the adapter
+    local schema = adapter.get_config_schema()
+    
+    -- Recursively prompt for each field
+    local config = {}
+    local function prompt_next(index)
+      if index > #schema then
+        -- All fields collected
+        M.config.connection = {
+          adapter = adapter_name,
+          config = config,
+        }
+        vim.notify("Connection configured: " .. adapter_name)
+        return
+      end
       
-      vim.ui.input({ prompt = "Port: ", default = "5432" }, function(port)
-        if not port then return end
-        
-        vim.ui.input({ prompt = "Database: " }, function(database)
-          if not database then return end
-          
-          vim.ui.input({ prompt = "User: " }, function(user)
-            if not user then return end
-            
-            vim.ui.input({ prompt = "Password: " }, function(password)
-              if not password then return end
-              
-              -- Store connection config
-              M.config.connection = {
-                adapter = adapter,
-                host = host,
-                port = port,
-                database = database,
-                user = user,
-                password = password,
-              }
-              
-              vim.notify("Connection configured: " .. adapter .. " @ " .. host .. ":" .. port .. "/" .. database)
-            end)
-          end)
-        end)
+      local field = schema[index]
+      vim.ui.input({ 
+        prompt = field.prompt, 
+        default = field.default 
+      }, function(value)
+        if not value then return end
+        config[field.name] = value
+        prompt_next(index + 1)
       end)
-    end)
+    end
+    
+    prompt_next(1)
   end)
 end
 
