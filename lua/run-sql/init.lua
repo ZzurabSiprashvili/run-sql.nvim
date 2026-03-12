@@ -158,7 +158,7 @@ function M.use_connection()
     
     -- Set as active connection
     M.active_connection = selected_conn
-    vim.notify("Using connection: " .. connection_name .. " (" .. selected_conn.config.database .. ")")
+    vim.notify("\nUsing connection: " .. connection_name .. " (" .. selected_conn.config.database .. ")")
   end)
 end
 
