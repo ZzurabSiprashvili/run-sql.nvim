@@ -39,7 +39,6 @@ function M.setup(opts)
     M.run_query()
   end, { desc = "Run SQL query" })
   
-  vim.notify("\nrun-sql.nvim loaded!")
 end
 
 function M.register_adapter(name, adapter)
@@ -185,6 +184,16 @@ function M.disconnect()
   local conn_name = M.active_connection.name
   M.active_connection = nil
   vim.notify("\nDisconnected from: " .. conn_name)
+end
+
+function M.show_active_connection()
+  if not M.active_connection then
+    vim.notify("\nNo active connection", vim.log.levels.WARN)
+    return
+  end
+  
+  local display = M.active_connection.name .. " (" .. M.active_connection.config.database .. ")"
+  vim.notify("\n" .. display)
 end
 
 function M.delete_connection()
