@@ -18,15 +18,13 @@ function M.setup(opts)
       M.list_connections()
     elseif subcommand == "use-connection" then
       M.use_connection()
-    elseif subcommand == "run" then
-      M.run_query()
     else
       vim.notify("Unknown subcommand: " .. (subcommand or "none"), vim.log.levels.ERROR)
     end
   end, {
     nargs = "+",
     complete = function()
-      return { "setup", "list-connections", "use-connection", "run" }
+      return { "setup", "list-connections", "use-connection" }
     end,
   })
   
