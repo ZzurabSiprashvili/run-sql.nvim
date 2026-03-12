@@ -18,13 +18,15 @@ function M.setup(opts)
       M.list_connections()
     elseif subcommand == "use-connection" then
       M.use_connection()
+    elseif subcommand == "run" then
+      M.run_query()
     else
       vim.notify("Unknown subcommand: " .. (subcommand or "none"), vim.log.levels.ERROR)
     end
   end, {
     nargs = "+",
     complete = function()
-      return { "setup", "list-connections", "use-connection" }
+      return { "setup", "list-connections", "use-connection", "run" }
     end,
   })
   
@@ -160,6 +162,36 @@ function M.use_connection()
     M.active_connection = selected_conn
     vim.notify("\nUsing connection: " .. connection_name .. " (" .. selected_conn.config.database .. ")")
   end)
+end
+
+function M.run_query()
+  if not M.active_connection then
+    vim.notify("No active connection. Use :Sql use-connection first", vim.log.levels.ERROR)
+    return
+  end
+  
+  -- Get the visually selected text
+  local mode = vim.fn.mode()
+  local query = ""
+  
+  -- Get visual selection
+  vim.cmd('noau normal! "vy"')
+  query = vim.fn.getreg('v')
+  
+  if query == "" then
+    vim.notify("No text selected", vim.log.levels.WARN)
+    return
+  end
+  
+  -- Get the adapter
+  local adapter = M.adapters[M.active_connection.adapter]
+  if not adapter then
+    vim.notify("Adapter not found: " .. M.active_connection.adapter, vim.log.levels.ERROR)
+    return
+  end
+  
+  -- Run the query using the adapter
+  adapter.run(M.active_connection, query)
 end
 
 function M.setup_connection()
