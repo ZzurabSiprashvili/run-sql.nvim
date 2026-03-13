@@ -42,12 +42,33 @@ Plug 'ZzurabSiprashvili/run-sql.nvim'
 lua require("run-sql").setup()
 ```
 
+## Available Adapters
+
+- **[PostgreSQL](https://github.com/ZzurabSiprashvili/run-sql-postgresql-adapter.nvim)** - Full PostgreSQL support with automatic clipboard copying
+
+### Installation with PostgreSQL Adapter
+
+Using [lazy.nvim](https://github.com/folke/lazy.nvim):
+
+```lua
+{
+  "ZzurabSiprashvili/run-sql.nvim",
+  dependencies = {
+    "ZzurabSiprashvili/run-sql-postgresql-adapter.nvim",
+  },
+  config = function()
+    local sql = require("run-sql")
+    sql.setup()
+    sql.register_adapter("postgresql", require("run-sql-postgresql-adapter"))
+  end,
+}
+```
+
 ## Quick Start
 
-1. **Install the plugin** using your preferred plugin manager
-2. **Create an adapter** for your database (see [Creating Adapters](#creating-adapters))
-3. **Setup a connection**: `:Sql setup`
-4. **Select SQL text** in visual mode and press `<leader>sr` to run
+1. **Install the plugin** and an adapter using your preferred plugin manager
+2. **Setup a connection**: `:Sql setup`
+3. **Select SQL text** in visual mode and press `<leader>sr` to run
 
 ## Commands
 
@@ -68,7 +89,7 @@ lua require("run-sql").setup()
 
 ## Creating Adapters
 
-Adapters are the bridge between run-sql.nvim and your database. Here's how to create one:
+Adapters are the bridge between run-sql.nvim and your database. You can either use an existing adapter (see [Available Adapters](#available-adapters)) or create your own.
 
 ### Adapter Structure
 
@@ -100,7 +121,11 @@ local my_adapter = {
 require("run-sql").register_adapter("my_database", my_adapter)
 ```
 
-### Example: PostgreSQL Adapter
+### Example: Custom Adapter
+
+For a full-featured PostgreSQL adapter, check out [run-sql-postgresql-adapter.nvim](https://github.com/ZzurabSiprashvili/run-sql-postgresql-adapter.nvim).
+
+Here's a simplified example of a custom adapter:
 
 ```lua
 local postgres_adapter = {
