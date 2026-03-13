@@ -2,6 +2,9 @@
 
 A flexible and extensible Neovim plugin for running SQL queries directly from your editor. Supports multiple database adapters and provides an intuitive interface for managing database connections.
 
+[sql-run.nvim](https://github.com/user-attachments/assets/e905c5b6-7d04-4630-969f-f4958afb1e97)
+
+
 ## Features
 
 - 🚀 Run SQL queries directly from visual selection
